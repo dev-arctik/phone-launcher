@@ -1,54 +1,70 @@
 // app/src/main/java/com/klutz/phonelauncher/data/AppRepository.kt
 // Reads every launchable app from Android (via LauncherApps), opens apps, and reports installs/uninstalls.
 // LauncherApps is the official API for home-screen apps: it handles work profiles and app updates for us.
+// Icons are not loaded here: [icons] decodes them lazily, so the list itself loads in a few milliseconds.
 
 package com.klutz.phonelauncher.data
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
 
-/** One app tile on the home screen. [key] is stable across restarts, so it is what we save when hiding. */
+/**
+ * One app tile on the home screen. [key] is stable across restarts, so it is what we save when hiding.
+ * [iconKey] also changes when the app is updated, so a new icon replaces the cached old one.
+ * Immutable (never changed after creation), which lets Compose skip redrawing tiles that didn't change.
+ */
+@Immutable
 data class AppEntry(
     val key: String,
     val label: String,
     val component: ComponentName,
     val user: UserHandle,
-    val icon: ImageBitmap,
+    val iconKey: String,
 )
 
-class AppRepository(private val context: Context) {
+class AppRepository(private val context: Context, iconSizePx: Int) {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
 
-    /** Loads all launchable apps sorted A–Z. Icons are rendered at [iconSizePx] once here, not on every scroll. */
-    suspend fun loadApps(iconSizePx: Int): List<AppEntry> = withContext(Dispatchers.Default) {
+    val icons = AppIcons(iconSizePx)
+
+    /** Loads all launchable apps sorted A–Z, without icons (see [icons]). */
+    suspend fun loadApps(): List<AppEntry> = withContext(Dispatchers.Default) {
         // PRIMARY strength ignores case and accents, so "eBay" sits next to "Email", not after "Zoom".
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
+        val updateTimes = HashMap<String, Long>()
 
-        launcherApps.getActivityList(null, Process.myUserHandle())
+        val infos = launcherApps.getActivityList(null, Process.myUserHandle())
             .filter { it.componentName.packageName != context.packageName }
-            .map { info ->
-                AppEntry(
-                    key = info.componentName.flattenToString(),
-                    label = info.label.toString().trim(),
-                    component = info.componentName,
-                    user = info.user,
-                    icon = info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap(),
-                )
-            }
-            .sortedWith(compareBy(collator) { it.label })
+        val apps = infos.map { info ->
+            val key = info.componentName.flattenToString()
+            val updatedAt = updateTimes.getOrPut(info.componentName.packageName) { lastUpdateTime(info) }
+            AppEntry(
+                key = key,
+                label = info.label.toString().trim(),
+                component = info.componentName,
+                user = info.user,
+                iconKey = "$key@$updatedAt",
+            )
+        }.sortedWith(compareBy(collator) { it.label })
+
+        icons.update(infos.associateBy { it.componentName.flattenToString() }, apps.mapTo(HashSet()) { it.iconKey })
+        apps
     }
+
+    private fun lastUpdateTime(info: LauncherActivityInfo): Long =
+        runCatching { context.packageManager.getPackageInfo(info.componentName.packageName, 0).lastUpdateTime }
+            .getOrDefault(info.firstInstallTime)
 
     /** Opens the app. Throws if it was uninstalled or disabled a moment ago; the caller shows a message. */
     fun launch(app: AppEntry) {

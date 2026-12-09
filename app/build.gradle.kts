@@ -21,7 +21,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Shrunk and optimised: the debuggable build uses far more memory and scrolls with stutters.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Sideloaded onto one phone, never published: the debug key lets it install over the debug build.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

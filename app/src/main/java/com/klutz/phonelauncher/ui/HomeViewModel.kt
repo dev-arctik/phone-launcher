@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
+import com.klutz.phonelauncher.data.AppIcons
 import com.klutz.phonelauncher.data.AppKeyListStore
 import com.klutz.phonelauncher.data.AppRepository
 import kotlinx.coroutines.Job
@@ -24,13 +25,16 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = AppRepository(application)
+    // Icons are drawn at 72dp, so they are decoded at exactly that many pixels and never bigger.
+    private val iconSizePx = (LauncherDimens.IconSize.value * application.resources.displayMetrics.density).toInt()
+    private val repository = AppRepository(application, iconSizePx)
     private val hiddenStore = AppKeyListStore(application, "hidden_apps")
     private val pinnedStore = AppKeyListStore(application, "pinned_apps")
     // Keep a few more than we show, so Recent still fills its rows when some recent apps are also pinned.
     private val recentStore = AppKeyListStore(application, "recent_apps", maxSize = SECTION_LIMIT * 3)
 
-    private val iconSizePx = (LauncherDimens.IconSize.value * application.resources.displayMetrics.density).toInt()
+    /** Loads and caches app icons for the tiles and dialogs. */
+    val icons: AppIcons = repository.icons
 
     /** All installed apps, A–Z. Null until the first load finishes, so we don't flash "No apps found". */
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
@@ -56,7 +60,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun reload() {
         // An app update fires several callbacks in a row; only the newest load matters.
         loadJob?.cancel()
-        loadJob = viewModelScope.launch { _apps.value = repository.loadApps(iconSizePx) }
+        loadJob = viewModelScope.launch { _apps.value = repository.loadApps() }
     }
 
     fun onQueryChange(text: String) {

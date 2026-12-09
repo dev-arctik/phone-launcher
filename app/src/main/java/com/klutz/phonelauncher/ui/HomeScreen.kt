@@ -6,7 +6,6 @@ package com.klutz.phonelauncher.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -86,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
+import com.klutz.phonelauncher.data.AppIcons
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -219,11 +219,11 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                             )
                         }
                     }
-                    appCells("result", sections.all, openApp, showOptions)
+                    appCells("result", sections.all, viewModel.icons, openApp, showOptions)
                 } else {
-                    appSection("pinned", R.string.section_pinned, sections.pinned, openApp, showOptions)
-                    appSection("recent", R.string.section_recent, sections.recent, openApp, showOptions)
-                    appSection("all", R.string.section_all, sections.all, openApp, showOptions)
+                    appSection("pinned", R.string.section_pinned, sections.pinned, viewModel.icons, openApp, showOptions)
+                    appSection("recent", R.string.section_recent, sections.recent, viewModel.icons, openApp, showOptions)
+                    appSection("all", R.string.section_all, sections.all, viewModel.icons, openApp, showOptions)
                 }
             }
 
@@ -257,6 +257,7 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
         val isPinned = app.key in pinnedKeys
         AppOptionsDialog(
             app = app,
+            icons = viewModel.icons,
             isPinned = isPinned,
             onTogglePin = {
                 optionsFor = null
@@ -281,6 +282,7 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
     if (showHiddenList && hiddenApps.isNotEmpty()) {
         HiddenAppsDialog(
             hiddenApps = hiddenApps,
+            icons = viewModel.icons,
             onShow = viewModel::show,
             onDismiss = { showHiddenList = false },
         )
@@ -295,12 +297,13 @@ private fun LazyGridScope.appSection(
     id: String,
     @StringRes title: Int,
     apps: List<AppEntry>,
+    icons: AppIcons,
     onOpen: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
 ) {
     if (apps.isEmpty()) return
     fullWidthItem("$id-title") { SectionTitle(stringResource(title)) }
-    appCells(id, apps, onOpen, onLongPress)
+    appCells(id, apps, icons, onOpen, onLongPress)
 }
 
 /**
@@ -310,12 +313,14 @@ private fun LazyGridScope.appSection(
 private fun LazyGridScope.appCells(
     id: String,
     apps: List<AppEntry>,
+    icons: AppIcons,
     onOpen: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
 ) {
     items(apps, key = { "$id:${it.key}" }) { app ->
         AppCell(
             app = app,
+            icons = icons,
             onOpen = { onOpen(app) },
             onLongPress = { onLongPress(app) },
             modifier = Modifier.animateItem(),
@@ -401,7 +406,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocusCha
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppCell(app: AppEntry, onOpen: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
+private fun AppCell(app: AppEntry, icons: AppIcons, onOpen: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     // The whole cell (icon + name) is one big tap target; long-press vibrates and opens the options card.
     // No fixed height: each row is as tall as its tallest name, so one-line rows don't leave a gap.
     Column(
@@ -416,7 +421,7 @@ private fun AppCell(app: AppEntry, onOpen: () -> Unit, onLongPress: () -> Unit, 
             .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(LauncherDimens.IconSize))
+        AppIcon(app, icons, LauncherDimens.IconSize)
         Spacer(Modifier.height(6.dp))
         AppLabel(app.label)
     }

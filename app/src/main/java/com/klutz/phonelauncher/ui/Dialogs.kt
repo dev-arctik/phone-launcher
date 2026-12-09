@@ -5,7 +5,6 @@
 package com.klutz.phonelauncher.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,11 +35,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
+import com.klutz.phonelauncher.data.AppIcons
 
 /** Long-press menu for one app: pin/unpin, hide, open App info, or cancel. Each choice is a full-width button. */
 @Composable
 fun AppOptionsDialog(
     app: AppEntry,
+    icons: AppIcons,
     isPinned: Boolean,
     onTogglePin: () -> Unit,
     onHide: () -> Unit,
@@ -50,7 +50,7 @@ fun AppOptionsDialog(
 ) {
     DialogCard(onDismiss = onDismiss) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(LauncherDimens.IconSize))
+            AppIcon(app, icons, LauncherDimens.IconSize)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = app.label,
@@ -91,7 +91,7 @@ fun AppOptionsDialog(
 }
 
 @Composable
-fun HiddenAppsDialog(hiddenApps: List<AppEntry>, onShow: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+fun HiddenAppsDialog(hiddenApps: List<AppEntry>, icons: AppIcons, onShow: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     DialogCard(onDismiss = onDismiss, modifier = Modifier.fillMaxHeight(0.8f)) {
         Column(Modifier.padding(20.dp)) {
             Text(
@@ -106,7 +106,7 @@ fun HiddenAppsDialog(hiddenApps: List<AppEntry>, onShow: (AppEntry) -> Unit, onD
                         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(56.dp))
+                        AppIcon(app, icons, 56.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = app.label,
