@@ -4,6 +4,7 @@
 
 package com.klutz.phonelauncher.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,7 +104,13 @@ fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
     val sized = modifier.heightIn(min = LauncherDimens.ButtonHeight)
     if (outlined) {
-        OutlinedButton(onClick = onClick, modifier = sized) { content() }
+        // Material's default outline + text is grey-on-grey; force white text and a visible border for older eyes.
+        OutlinedButton(
+            onClick = onClick,
+            modifier = sized,
+            border = BorderStroke(2.dp, LauncherColors.SubtleText),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = LauncherColors.Text),
+        ) { content() }
     } else {
         Button(onClick = onClick, modifier = sized) { content() }
     }

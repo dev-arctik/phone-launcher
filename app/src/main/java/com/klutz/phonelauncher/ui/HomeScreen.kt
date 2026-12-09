@@ -66,6 +66,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -303,6 +305,8 @@ private fun AppCell(app: AppEntry, onOpen: () -> Unit, onLongPress: () -> Unit, 
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            // Long single words ("Authenticator") break with a hyphen instead of leaving one letter on line 2.
+            style = TextStyle(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
         )
     }
 }
