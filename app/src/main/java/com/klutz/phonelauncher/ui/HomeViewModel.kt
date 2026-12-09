@@ -27,8 +27,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppRepository(application)
     private val hiddenStore = AppKeyListStore(application, "hidden_apps")
     private val pinnedStore = AppKeyListStore(application, "pinned_apps")
-    // Keep a few more than we show, so Recent still fills its row when some recent apps are also pinned.
-    private val recentStore = AppKeyListStore(application, "recent_apps", maxSize = RECENT_SHOWN * 3)
+    // Keep a few more than we show, so Recent still fills its rows when some recent apps are also pinned.
+    private val recentStore = AppKeyListStore(application, "recent_apps", maxSize = SECTION_LIMIT * 3)
 
     private val iconSizePx = (LauncherDimens.IconSize.value * application.resources.displayMetrics.density).toInt()
 
@@ -74,7 +74,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun show(app: AppEntry) = hiddenStore.remove(app.key)
 
-    fun pin(app: AppEntry) = pinnedStore.add(app.key)
+    /** Pins [app] unless Pinned is already full. Returns false when it was refused. */
+    fun pin(app: AppEntry): Boolean {
+        // Count only installed apps: a pinned app that was uninstalled shouldn't use up a slot.
+        val installed = _apps.value.orEmpty().mapTo(HashSet()) { it.key }
+        if (pinnedStore.keys.value.count { it in installed } >= SECTION_LIMIT) return false
+        pinnedStore.add(app.key)
+        return true
+    }
 
     fun unpin(app: AppEntry) = pinnedStore.remove(app.key)
 

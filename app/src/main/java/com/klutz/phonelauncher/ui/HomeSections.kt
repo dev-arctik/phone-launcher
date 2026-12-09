@@ -6,8 +6,8 @@ package com.klutz.phonelauncher.ui
 
 import com.klutz.phonelauncher.data.AppEntry
 
-/** How many recently opened apps to show: one row of the grid. */
-const val RECENT_SHOWN = LauncherDimens.GRID_COLUMNS
+/** Pinned and Recent each hold at most two rows of the grid, so All apps stays close to the top. */
+const val SECTION_LIMIT = LauncherDimens.GRID_COLUMNS * 2
 
 data class HomeSections(
     val pinned: List<AppEntry>,
@@ -47,7 +47,7 @@ fun buildHomeSections(
     val recent = recentKeys
         .filter { it !in pinnedSet }
         .mapNotNull { visibleByKey[it] }
-        .take(RECENT_SHOWN)
+        .take(SECTION_LIMIT)
 
     return HomeSections(pinned = pinned, recent = recent, all = visible, hidden = hidden)
 }

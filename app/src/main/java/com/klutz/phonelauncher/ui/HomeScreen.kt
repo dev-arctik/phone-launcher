@@ -263,11 +263,12 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                 if (isPinned) {
                     viewModel.unpin(app)
                     showMessage(context.getString(R.string.unpinned_message, app.label))
-                } else {
-                    viewModel.pin(app)
+                } else if (viewModel.pin(app)) {
                     // Pinned sits near the top, often off-screen: go there so the user sees where the app went.
                     showHomeTop()
                     showMessage(context.getString(R.string.pinned_message, app.label))
+                } else {
+                    showMessage(context.getString(R.string.pinned_full_message, SECTION_LIMIT))
                 }
             },
             onHide = { viewModel.hide(app); optionsFor = null },
