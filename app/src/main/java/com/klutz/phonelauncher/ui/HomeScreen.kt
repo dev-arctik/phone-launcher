@@ -1,9 +1,10 @@
 // app/src/main/java/com/klutz/phonelauncher/ui/HomeScreen.kt
-// The whole home screen as ONE vertical scroll: clock → search bar → every app A–Z → "Hidden apps" button.
+// The whole home screen as ONE vertical scroll: clock → search → Pinned → Recent → All apps A–Z → "Hidden apps".
 // Everything lives in a single grid so there are no pages or drawers to get lost in.
 
 package com.klutz.phonelauncher.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,6 +63,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -90,16 +93,18 @@ private const val SEARCH_ITEM_INDEX = 1
 fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val hiddenKeys by viewModel.hiddenKeys.collectAsStateWithLifecycle()
+    val pinnedKeys by viewModel.pinnedKeys.collectAsStateWithLifecycle()
+    val recentKeys by viewModel.recentKeys.collectAsStateWithLifecycle()
     val query = viewModel.query
+    val isSearching = query.isNotBlank()
 
     // Null while the first load runs, so "No apps found" never flashes on start-up.
-    val visibleApps = remember(apps, hiddenKeys, query) {
-        val needle = query.trim()
-        apps?.filter { it.key !in hiddenKeys && it.label.contains(needle, ignoreCase = true) }
+    val sections = remember(apps, hiddenKeys, pinnedKeys, recentKeys, query) {
+        apps?.let { buildHomeSections(it, hiddenKeys, pinnedKeys, recentKeys, query) }
     }
-    val hiddenApps = remember(apps, hiddenKeys) { apps.orEmpty().filter { it.key in hiddenKeys } }
+    val hiddenApps = sections?.hidden.orEmpty()
 
-    var appToHide by remember { mutableStateOf<AppEntry?>(null) }
+    var optionsFor by remember { mutableStateOf<AppEntry?>(null) }
     var showHiddenList by remember { mutableStateOf(false) }
 
     val gridState = rememberLazyGridState()
@@ -110,7 +115,7 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
         resetRequests.collect {
             viewModel.clearQuery()
             focusManager.clearFocus()
-            appToHide = null
+            optionsFor = null
             showHiddenList = false
             gridState.animateScrollToItem(0)
         }
@@ -154,25 +159,29 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                 )
             }
 
-            if (visibleApps != null && visibleApps.isEmpty()) {
-                fullWidthItem("empty") {
-                    Text(
-                        text = stringResource(R.string.no_apps_found),
-                        color = LauncherColors.SubtleText,
-                        fontSize = LauncherDimens.TitleTextSize,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    )
-                }
-            }
+            if (sections != null) {
+                val openApp: (AppEntry) -> Unit = viewModel::launch
+                val showOptions: (AppEntry) -> Unit = { optionsFor = it }
 
-            items(visibleApps.orEmpty(), key = { it.key }) { app ->
-                AppCell(
-                    app = app,
-                    onOpen = { viewModel.launch(app) },
-                    onLongPress = { appToHide = app },
-                    modifier = Modifier.animateItem(),
-                )
+                if (isSearching) {
+                    // Search shows only the matches, with no section headings.
+                    if (sections.all.isEmpty()) {
+                        fullWidthItem("empty") {
+                            Text(
+                                text = stringResource(R.string.no_apps_found),
+                                color = LauncherColors.SubtleText,
+                                fontSize = LauncherDimens.TitleTextSize,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            )
+                        }
+                    }
+                    appCells("result", sections.all, openApp, showOptions)
+                } else {
+                    appSection("pinned", R.string.section_pinned, sections.pinned, openApp, showOptions)
+                    appSection("recent", R.string.section_recent, sections.recent, openApp, showOptions)
+                    appSection("all", R.string.section_all, sections.all, openApp, showOptions)
+                }
             }
 
             if (hiddenApps.isNotEmpty()) {
@@ -194,11 +203,17 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
         }
     }
 
-    appToHide?.let { app ->
-        HideAppDialog(
+    optionsFor?.let { app ->
+        val isPinned = app.key in pinnedKeys
+        AppOptionsDialog(
             app = app,
-            onHide = { viewModel.hide(app); appToHide = null },
-            onDismiss = { appToHide = null },
+            isPinned = isPinned,
+            onTogglePin = {
+                if (isPinned) viewModel.unpin(app) else viewModel.pin(app)
+                optionsFor = null
+            },
+            onHide = { viewModel.hide(app); optionsFor = null },
+            onDismiss = { optionsFor = null },
         )
     }
 
@@ -214,6 +229,53 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
 
 private fun LazyGridScope.fullWidthItem(key: String, content: @Composable LazyGridItemScope.() -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }, content = content)
+
+/** A heading plus its apps; skipped entirely when there are no apps, so empty sections never show. */
+private fun LazyGridScope.appSection(
+    id: String,
+    @StringRes title: Int,
+    apps: List<AppEntry>,
+    onOpen: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    if (apps.isEmpty()) return
+    fullWidthItem("$id-title") { SectionTitle(stringResource(title)) }
+    appCells(id, apps, onOpen, onLongPress)
+}
+
+/**
+ * One grid cell per app. [id] prefixes each key, because the same app can be in Pinned/Recent and in All apps
+ * at once, and a lazy grid needs every key to be unique.
+ */
+private fun LazyGridScope.appCells(
+    id: String,
+    apps: List<AppEntry>,
+    onOpen: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    items(apps, key = { "$id:${it.key}" }) { app ->
+        AppCell(
+            app = app,
+            onOpen = { onOpen(app) },
+            onLongPress = { onLongPress(app) },
+            modifier = Modifier.animateItem(),
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        color = LauncherColors.SubtleText,
+        fontSize = LauncherDimens.SectionTitleSize,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
+}
 
 @Composable
 private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocused: () -> Unit) {
@@ -289,7 +351,7 @@ private fun AppCell(app: AppEntry, onOpen: () -> Unit, onLongPress: () -> Unit, 
             .combinedClickable(
                 onClick = onOpen,
                 onLongClick = onLongPress,
-                onLongClickLabel = stringResource(R.string.hide),
+                onLongClickLabel = stringResource(R.string.app_options),
             )
             .padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

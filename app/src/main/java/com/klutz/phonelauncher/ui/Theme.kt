@@ -29,6 +29,8 @@ object LauncherDimens {
     val LabelLineHeight = 20.sp
     val BodyTextSize = 20.sp
     val TitleTextSize = 26.sp
+    val HintTextSize = 17.sp
+    val SectionTitleSize = 20.sp
     val ButtonHeight = 64.dp
 }
 

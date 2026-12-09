@@ -1,5 +1,5 @@
 // app/src/main/java/com/klutz/phonelauncher/ui/Dialogs.kt
-// The two pop-ups: "Hide this app?" (after a long-press) and the "Hidden apps" list used to bring apps back.
+// The two pop-ups: the long-press options (Pin / Hide) and the "Hidden apps" list used to bring apps back.
 // Both use big text and full-size buttons instead of small menus, which are hard to hit for older hands.
 
 package com.klutz.phonelauncher.ui
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -31,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,61 +38,101 @@ import androidx.compose.ui.window.DialogProperties
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
 
+/** Long-press menu for one app: pin/unpin it, hide it, or cancel. Each choice is a full-width button. */
 @Composable
-fun HideAppDialog(app: AppEntry, onHide: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(64.dp)) },
-        title = { Text(stringResource(R.string.hide_dialog_title, app.label), fontSize = LauncherDimens.TitleTextSize) },
-        text = { Text(stringResource(R.string.hide_dialog_body), fontSize = LauncherDimens.BodyTextSize) },
-        confirmButton = { BigButton(text = stringResource(R.string.hide), onClick = onHide) },
-        dismissButton = { BigButton(text = stringResource(R.string.cancel), onClick = onDismiss, outlined = true) },
-    )
+fun AppOptionsDialog(
+    app: AppEntry,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
+    onHide: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogCard(onDismiss = onDismiss) {
+        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(LauncherDimens.IconSize))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = app.label,
+                fontSize = LauncherDimens.TitleTextSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
+            BigButton(
+                text = stringResource(if (isPinned) R.string.unpin else R.string.pin),
+                onClick = onTogglePin,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            BigButton(
+                text = stringResource(R.string.hide_app),
+                onClick = onHide,
+                outlined = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(R.string.hide_hint),
+                fontSize = LauncherDimens.HintTextSize,
+                color = LauncherColors.SubtleText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+            )
+            BigButton(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                outlined = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 @Composable
 fun HiddenAppsDialog(hiddenApps: List<AppEntry>, onShow: (AppEntry) -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f),
-            shape = RoundedCornerShape(28.dp),
-        ) {
-            Column(Modifier.padding(20.dp)) {
-                Text(
-                    text = stringResource(R.string.hidden_apps_title),
-                    fontSize = LauncherDimens.TitleTextSize,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(hiddenApps, key = { it.key }) { app ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(56.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = app.label,
-                                fontSize = LauncherDimens.BodyTextSize,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            BigButton(text = stringResource(R.string.show), onClick = { onShow(app) })
-                        }
+    DialogCard(onDismiss = onDismiss, modifier = Modifier.fillMaxHeight(0.8f)) {
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.hidden_apps_title),
+                fontSize = LauncherDimens.TitleTextSize,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(hiddenApps, key = { it.key }) { app ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(56.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = app.label,
+                            fontSize = LauncherDimens.BodyTextSize,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        BigButton(text = stringResource(R.string.show), onClick = { onShow(app) })
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                BigButton(
-                    text = stringResource(R.string.close),
-                    onClick = onDismiss,
-                    outlined = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
+            Spacer(Modifier.height(12.dp))
+            BigButton(
+                text = stringResource(R.string.close),
+                onClick = onDismiss,
+                outlined = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
+    }
+}
+
+/** The shared pop-up frame: nearly full width (easier to read and hit than the default narrow dialog). */
+@Composable
+private fun DialogCard(onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = modifier.fillMaxWidth(0.92f), shape = RoundedCornerShape(28.dp), content = content)
     }
 }
 

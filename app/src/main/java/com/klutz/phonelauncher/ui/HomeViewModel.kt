@@ -1,6 +1,6 @@
 // app/src/main/java/com/klutz/phonelauncher/ui/HomeViewModel.kt
-// Holds the home screen's state: the installed apps, which ones are hidden, and the search text.
-// It also reloads the list when apps are installed or removed, and opens apps.
+// Holds the home screen's state: the installed apps, the Hidden / Pinned / Recent lists, and the search text.
+// It also reloads the list when apps are installed or removed, and opens apps (recording them as Recent).
 
 package com.klutz.phonelauncher.ui
 
@@ -14,8 +14,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
+import com.klutz.phonelauncher.data.AppKeyListStore
 import com.klutz.phonelauncher.data.AppRepository
-import com.klutz.phonelauncher.data.HiddenAppsStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +25,10 @@ import kotlinx.coroutines.launch
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppRepository(application)
-    private val hiddenStore = HiddenAppsStore(application)
+    private val hiddenStore = AppKeyListStore(application, "hidden_apps")
+    private val pinnedStore = AppKeyListStore(application, "pinned_apps")
+    // Keep a few more than we show, so Recent still fills its row when some recent apps are also pinned.
+    private val recentStore = AppKeyListStore(application, "recent_apps", maxSize = RECENT_SHOWN * 3)
 
     private val iconSizePx = (LauncherDimens.IconSize.value * application.resources.displayMetrics.density).toInt()
 
@@ -33,7 +36,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
     val apps: StateFlow<List<AppEntry>?> = _apps.asStateFlow()
 
-    val hiddenKeys: StateFlow<Set<String>> = hiddenStore.hiddenKeys
+    val hiddenKeys: StateFlow<List<String>> = hiddenStore.keys
+    val pinnedKeys: StateFlow<List<String>> = pinnedStore.keys
+    val recentKeys: StateFlow<List<String>> = recentStore.keys
 
     // Plain Compose state (not a Flow) so the text field never lags or jumps the cursor while typing.
     var query by mutableStateOf("")
@@ -60,9 +65,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearQuery() = onQueryChange("")
 
-    fun hide(app: AppEntry) = hiddenStore.hide(app.key)
+    fun hide(app: AppEntry) {
+        hiddenStore.add(app.key)
+        // A hidden app shouldn't quietly come back as pinned after it is un-hidden.
+        pinnedStore.remove(app.key)
+    }
 
-    fun show(app: AppEntry) = hiddenStore.show(app.key)
+    fun show(app: AppEntry) = hiddenStore.remove(app.key)
+
+    fun pin(app: AppEntry) = pinnedStore.add(app.key)
+
+    fun unpin(app: AppEntry) = pinnedStore.remove(app.key)
 
     fun launch(app: AppEntry) {
         // Shaky or double taps would otherwise open the same app twice.
@@ -72,6 +85,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         try {
             repository.launch(app)
+            recentStore.moveToFront(app.key)
         } catch (e: Exception) {
             // Uninstalled or disabled between the list loading and the tap: tell the user, don't crash.
             val context = getApplication<Application>()

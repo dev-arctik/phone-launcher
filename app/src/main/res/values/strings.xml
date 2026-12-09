@@ -10,9 +10,14 @@
     <string name="no_apps_found">No apps found</string>
     <string name="hidden_apps_button">Hidden apps (%1$d)</string>
     <string name="hidden_apps_title">Hidden apps</string>
-    <string name="hide_dialog_title">Hide %1$s?</string>
-    <string name="hide_dialog_body">It will disappear from the home screen. You can bring it back from \"Hidden apps\" at the bottom.</string>
-    <string name="hide">Hide</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="section_recent">Recent</string>
+    <string name="section_all">All apps</string>
+    <string name="app_options">Options</string>
+    <string name="pin">Pin to top</string>
+    <string name="unpin">Unpin</string>
+    <string name="hide_app">Hide from home screen</string>
+    <string name="hide_hint">You can bring it back from \"Hidden apps\" at the bottom.</string>
     <string name="show">Show</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
