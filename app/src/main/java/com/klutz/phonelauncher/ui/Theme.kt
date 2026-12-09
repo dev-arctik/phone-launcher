@@ -22,11 +22,10 @@ object LauncherColors {
 object LauncherDimens {
     const val GRID_COLUMNS = 4
     val IconSize = 72.dp
-    // Icon + gap + two lines of label + padding. The clock block is exactly two of these tall.
-    val CellMinHeight = 148.dp
-    val ClockHeight = CellMinHeight * 2
-    val LabelSize = 16.sp
-    val LabelLineHeight = 20.sp
+    // About two rows of app cells tall, kept compact so Pinned, Recent and the start of All apps fit on screen.
+    val ClockHeight = 232.dp
+    // Minimum on-screen size for app names; see AppLabel for how it holds even at a small system font size.
+    val LabelSize = 18.sp
     val BodyTextSize = 20.sp
     val TitleTextSize = 26.sp
     val HintTextSize = 17.sp

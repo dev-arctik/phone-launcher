@@ -67,8 +67,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hide(app: AppEntry) {
         hiddenStore.add(app.key)
-        // A hidden app shouldn't quietly come back as pinned after it is un-hidden.
+        // A hidden app shouldn't quietly come back as pinned or recent after it is un-hidden.
         pinnedStore.remove(app.key)
+        recentStore.remove(app.key)
     }
 
     fun show(app: AppEntry) = hiddenStore.remove(app.key)

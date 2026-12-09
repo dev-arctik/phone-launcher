@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -41,6 +43,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -60,6 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,8 +76,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +87,7 @@ import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.math.min
 
 // Grid position of the search bar (the clock is item 0).
 private const val SEARCH_ITEM_INDEX = 1
@@ -89,6 +96,7 @@ private const val SEARCH_ITEM_INDEX = 1
  * @param resetRequests emits when Home or Back is pressed while the launcher is showing,
  * so the screen can return to its starting state (top of list, empty search).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
@@ -107,18 +115,42 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
     var optionsFor by remember { mutableStateOf<AppEntry?>(null) }
     var showHiddenList by remember { mutableStateOf(false) }
 
+    var searchFocused by remember { mutableStateOf(false) }
+
     val gridState = rememberLazyGridState()
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val messages = remember { SnackbarHostState() }
+
+    // Back to the normal home view: empty search, keyboard closed, scrolled to the top.
+    fun showHomeTop() {
+        viewModel.clearQuery()
+        focusManager.clearFocus()
+        scope.launch { gridState.animateScrollToItem(0) }
+    }
+
+    fun showMessage(text: String) {
+        scope.launch {
+            messages.currentSnackbarData?.dismiss()
+            messages.showSnackbar(text)
+        }
+    }
 
     LaunchedEffect(resetRequests) {
         resetRequests.collect {
-            viewModel.clearQuery()
-            focusManager.clearFocus()
             optionsFor = null
             showHiddenList = false
-            gridState.animateScrollToItem(0)
+            showHomeTop()
         }
+    }
+
+    // Back while typing never reaches us: Android hides the keyboard and swallows that press. So when the keyboard
+    // closes while the search box still has focus, treat it as "done searching". Our own keyboard closes (Search key,
+    // dragging the list, long-press) clear focus first, so they keep the results on screen.
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible && searchFocused) showHomeTop()
     }
 
     // Close the keyboard as soon as the user drags the list (a "tap outside" for a scrolling screen).
@@ -146,7 +178,7 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
             columns = GridCells.Fixed(LauncherDimens.GRID_COLUMNS),
             state = gridState,
             modifier = Modifier.fillMaxSize().nestedScroll(closeKeyboardOnDrag),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = bottomInset + 24.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = bottomInset + 24.dp),
         ) {
             fullWidthItem("clock") { ClockBlock() }
 
@@ -155,13 +187,16 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                     query = query,
                     onQueryChange = viewModel::onQueryChange,
                     // Lift the search bar to the top so results show above the keyboard, not under it.
-                    onFocused = { scope.launch { gridState.animateScrollToItem(SEARCH_ITEM_INDEX) } },
+                    onFocusChange = { focused ->
+                        if (focused && !searchFocused) scope.launch { gridState.animateScrollToItem(SEARCH_ITEM_INDEX) }
+                        searchFocused = focused
+                    },
                 )
             }
 
             if (sections != null) {
                 val openApp: (AppEntry) -> Unit = viewModel::launch
-                val showOptions: (AppEntry) -> Unit = { optionsFor = it }
+                val showOptions: (AppEntry) -> Unit = { focusManager.clearFocus(); optionsFor = it }
 
                 if (isSearching) {
                     // Search shows only the matches, with no section headings.
@@ -201,6 +236,14 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                 fullWidthItem("search-spacer") { Spacer(Modifier.height(viewportHeight)) }
             }
         }
+
+        SnackbarHost(
+            hostState = messages,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(16.dp),
+        ) { data -> ConfirmationBanner(data.visuals.message) }
     }
 
     optionsFor?.let { app ->
@@ -209,8 +252,16 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
             app = app,
             isPinned = isPinned,
             onTogglePin = {
-                if (isPinned) viewModel.unpin(app) else viewModel.pin(app)
                 optionsFor = null
+                if (isPinned) {
+                    viewModel.unpin(app)
+                    showMessage(context.getString(R.string.unpinned_message, app.label))
+                } else {
+                    viewModel.pin(app)
+                    // Pinned sits near the top, often off-screen: go there so the user sees where the app went.
+                    showHomeTop()
+                    showMessage(context.getString(R.string.pinned_message, app.label))
+                }
             },
             onHide = { viewModel.hide(app); optionsFor = null },
             onDismiss = { optionsFor = null },
@@ -272,13 +323,13 @@ private fun SectionTitle(text: String) {
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp)
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp)
             .semantics { heading() },
     )
 }
 
 @Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocused: () -> Unit) {
+private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocusChange: (Boolean) -> Unit) {
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(34.dp)
@@ -289,13 +340,13 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocused:
         onValueChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = 6.dp)
             .heightIn(min = 68.dp)
             // A bright ring while typing makes it obvious where the text is going.
             .border(3.dp, if (isFocused) LauncherColors.Accent else Color.Transparent, shape)
             .onFocusChanged {
-                if (it.isFocused && !isFocused) onFocused()
                 isFocused = it.isFocused
+                onFocusChange(it.isFocused)
             },
         textStyle = TextStyle(fontSize = textSize),
         placeholder = { Text(stringResource(R.string.search_hint), fontSize = textSize) },
@@ -342,33 +393,72 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, onFocused:
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppCell(app: AppEntry, onOpen: () -> Unit, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
-    // The whole cell (icon + name) is one big tap target; long-press vibrates and asks to hide.
+    // The whole cell (icon + name) is one big tap target; long-press vibrates and opens the options card.
+    // No fixed height: each row is as tall as its tallest name, so one-line rows don't leave a gap.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = LauncherDimens.CellMinHeight)
             .clip(RoundedCornerShape(20.dp))
             .combinedClickable(
                 onClick = onOpen,
                 onLongClick = onLongPress,
                 onLongClickLabel = stringResource(R.string.app_options),
             )
-            .padding(horizontal = 4.dp, vertical = 12.dp),
+            .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(LauncherDimens.IconSize))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        AppLabel(app.label)
+    }
+}
+
+/**
+ * App name: bold, white, at most two lines, and never split in the middle of a word.
+ * It is at least [LauncherDimens.LabelSize] on screen even when the phone's font size is set below normal.
+ * A single word too wide for the cell (e.g. "Authenticator") shrinks just that label enough to fit on one line.
+ */
+@Composable
+private fun AppLabel(text: String) {
+    val measurer = rememberTextMeasurer()
+    // Undo a font scale below 1 (this phone uses 0.86) so names stay big; larger scales still apply.
+    val size = LauncherDimens.LabelSize / min(LocalDensity.current.fontScale, 1f)
+    val style = TextStyle(
+        color = LauncherColors.Text,
+        fontSize = size,
+        lineHeight = size * 1.2f,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    )
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val availablePx = constraints.maxWidth
+        val fitted = remember(text, style, availablePx) {
+            val widestWordPx = text.split(' ')
+                .filter { it.isNotEmpty() }
+                .maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }
+                ?: 0
+            if (widestWordPx <= availablePx) {
+                style
+            } else {
+                val ratio = availablePx / widestWordPx.toFloat()
+                style.copy(fontSize = style.fontSize * ratio, lineHeight = style.lineHeight * ratio)
+            }
+        }
+        Text(text = text, style = fitted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** The short confirmation that slides up after pinning ("Chrome pinned to top"): big dark text on white. */
+@Composable
+private fun ConfirmationBanner(text: String) {
+    Surface(color = LauncherColors.Text, contentColor = LauncherColors.Background, shape = RoundedCornerShape(20.dp)) {
         Text(
-            text = app.label,
-            color = LauncherColors.Text,
-            fontSize = LauncherDimens.LabelSize,
-            lineHeight = LauncherDimens.LabelLineHeight,
+            text = text,
+            fontSize = LauncherDimens.BodyTextSize,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            // Long single words ("Authenticator") break with a hyphen instead of leaving one letter on line 2.
-            style = TextStyle(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
         )
     }
 }
