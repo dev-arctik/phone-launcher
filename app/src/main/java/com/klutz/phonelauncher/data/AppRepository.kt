@@ -55,6 +55,11 @@ class AppRepository(private val context: Context) {
         launcherApps.startMainActivity(app.component, app.user, null, null)
     }
 
+    /** Opens Android's own App info page (Uninstall, Force stop, Storage). Throws like [launch]. */
+    fun openAppInfo(app: AppEntry) {
+        launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
+    }
+
     /** Calls [onChange] whenever an app is installed, removed or updated. Returns a function that stops listening. */
     fun observeChanges(onChange: () -> Unit): () -> Unit {
         val callback = object : LauncherApps.Callback() {

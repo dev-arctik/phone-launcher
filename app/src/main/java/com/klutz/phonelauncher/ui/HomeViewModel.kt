@@ -84,9 +84,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (now - lastLaunchAt < LAUNCH_DEBOUNCE_MS) return
         lastLaunchAt = now
 
-        try {
+        openOrExplain(app) {
             repository.launch(app)
             recentStore.moveToFront(app.key)
+        }
+    }
+
+    // Uninstall from there is a deliberate two-step path; the list refreshes itself when the app goes away.
+    fun openAppInfo(app: AppEntry) = openOrExplain(app) { repository.openAppInfo(app) }
+
+    private inline fun openOrExplain(app: AppEntry, open: () -> Unit) {
+        try {
+            open()
         } catch (e: Exception) {
             // Uninstalled or disabled between the list loading and the tap: tell the user, don't crash.
             val context = getApplication<Application>()

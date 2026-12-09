@@ -271,6 +271,7 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
                 }
             },
             onHide = { viewModel.hide(app); optionsFor = null },
+            onAppInfo = { optionsFor = null; viewModel.openAppInfo(app) },
             onDismiss = { optionsFor = null },
         )
     }

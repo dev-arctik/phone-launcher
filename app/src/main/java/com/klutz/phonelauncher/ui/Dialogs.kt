@@ -1,5 +1,5 @@
 // app/src/main/java/com/klutz/phonelauncher/ui/Dialogs.kt
-// The two pop-ups: the long-press options (Pin / Hide) and the "Hidden apps" list used to bring apps back.
+// The two pop-ups: the long-press options (Pin / Hide / App info) and the "Hidden apps" list used to bring apps back.
 // Both use big text and full-size buttons instead of small menus, which are hard to hit for older hands.
 
 package com.klutz.phonelauncher.ui
@@ -38,13 +38,14 @@ import androidx.compose.ui.window.DialogProperties
 import com.klutz.phonelauncher.R
 import com.klutz.phonelauncher.data.AppEntry
 
-/** Long-press menu for one app: pin/unpin it, hide it, or cancel. Each choice is a full-width button. */
+/** Long-press menu for one app: pin/unpin, hide, open App info, or cancel. Each choice is a full-width button. */
 @Composable
 fun AppOptionsDialog(
     app: AppEntry,
     isPinned: Boolean,
     onTogglePin: () -> Unit,
     onHide: () -> Unit,
+    onAppInfo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     DialogCard(onDismiss = onDismiss) {
@@ -77,6 +78,14 @@ fun AppOptionsDialog(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
             )
+            // No direct Uninstall here on purpose: App info adds a second, deliberate step.
+            BigButton(
+                text = stringResource(R.string.app_info),
+                onClick = onAppInfo,
+                outlined = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
             BigButton(
                 text = stringResource(R.string.cancel),
                 onClick = onDismiss,
