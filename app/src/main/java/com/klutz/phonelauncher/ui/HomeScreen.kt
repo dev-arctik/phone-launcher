@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -168,17 +169,24 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
         Modifier
             .fillMaxSize()
             .background(LauncherColors.Background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            // Keep everything inside the status bar, cutout and navigation bar. The black background shows through
+            // behind the 3-button nav bar, so icons never scroll under the buttons and the buttons stay readable.
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing
+                    .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    .union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+            ),
     ) {
         val viewportHeight = maxHeight
-        // Bottom padding grows with the keyboard, so the last results can always scroll above it.
-        val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+        // The keyboard covers the nav bar area too; only the part above it needs extra room, so the last
+        // results can always scroll above the keyboard.
+        val keyboardInset = WindowInsets.ime.exclude(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(LauncherDimens.GRID_COLUMNS),
             state = gridState,
             modifier = Modifier.fillMaxSize().nestedScroll(closeKeyboardOnDrag),
-            contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = bottomInset + 24.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = keyboardInset + 24.dp),
         ) {
             fullWidthItem("clock") { ClockBlock() }
 
@@ -241,7 +249,6 @@ fun HomeScreen(resetRequests: Flow<Unit>, viewModel: HomeViewModel = viewModel()
             hostState = messages,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(16.dp),
         ) { data -> ConfirmationBanner(data.visuals.message) }
     }
