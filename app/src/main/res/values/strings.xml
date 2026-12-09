@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  app/src/main/res/values/strings.xml
+  All user-facing text for the launcher, kept short and plain for an elderly reader.
+-->
+<resources>
+    <string name="app_name">Simple Home</string>
+    <string name="search_hint">Search apps</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_apps_found">No apps found</string>
+    <string name="hidden_apps_button">Hidden apps (%1$d)</string>
+    <string name="hidden_apps_title">Hidden apps</string>
+    <string name="hide_dialog_title">Hide %1$s?</string>
+    <string name="hide_dialog_body">It will disappear from the home screen. You can bring it back from \"Hidden apps\" at the bottom.</string>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="cannot_open_app">Could not open %1$s</string>
+</resources>

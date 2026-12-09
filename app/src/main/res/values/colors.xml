@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  app/src/main/res/values/colors.xml
+  Colours used by XML resources (the app icon). Compose colours live in ui/Theme.kt.
+-->
+<resources>
+    <color name="icon_background">#1A4FA0</color>
+</resources>

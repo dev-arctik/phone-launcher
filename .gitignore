@@ -1,0 +1,22 @@
+# .gitignore
+# Keeps Gradle/Android build output, IDE files, local SDK paths and test screenshots out of git.
+
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Local machine config (SDK path, signing secrets)
+local.properties
+*.jks
+*.keystore
+.env
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+
+# Test artefacts
+playwright-screenshots/
