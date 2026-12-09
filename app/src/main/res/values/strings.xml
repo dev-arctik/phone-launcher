@@ -21,7 +21,6 @@
     <string name="pinned_full_message">You can pin up to %1$d apps. Unpin one first.</string>
     <string name="hide_app">Hide from home screen</string>
     <string name="app_info">App info</string>
-    <string name="hide_hint">You can bring it back from \"Hidden apps\" at the bottom.</string>
     <string name="show">Show</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>

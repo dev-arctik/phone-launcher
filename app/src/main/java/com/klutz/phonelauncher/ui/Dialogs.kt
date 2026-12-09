@@ -71,13 +71,7 @@ fun AppOptionsDialog(
                 outlined = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                text = stringResource(R.string.hide_hint),
-                fontSize = LauncherDimens.HintTextSize,
-                color = LauncherColors.SubtleText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-            )
+            Spacer(Modifier.height(12.dp))
             // No direct Uninstall here on purpose: App info adds a second, deliberate step.
             BigButton(
                 text = stringResource(R.string.app_info),
